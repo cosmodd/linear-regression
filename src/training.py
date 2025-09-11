@@ -31,13 +31,38 @@ def train(mileages, prices, thetas, learningRate=1e-2, iterations=1e4, animate=F
 
 	if animate:
 		plt.ion()
-		figure, axes = plt.subplots()
+		figure, (axes, axes3d) = plt.subplots(ncols=2, figsize=(100,100))
 		axes.scatter(mileages, prices, color='r')
 		intercept, slope = thetas
-		line = plt.axline((0, intercept), slope=slope)
+		line = axes.axline((0, intercept), slope=slope)
 		axes.set_xlabel('kilometers')
 		axes.set_ylabel('prices')
 		axes.set_title('Price of car depending of mileage')
+
+		# Setup 3D plot
+		axes3d.remove()
+		axes3d = figure.add_subplot(1, 2, 2, projection='3d', computed_zorder=False)
+
+		# Create meshgrid for thetas
+		theta0_range = np.linspace(-1_000, 10_000, 100)
+		theta1_range = np.linspace(-8_000, 2_000, 100)
+		T0, T1 = np.meshgrid(theta0_range, theta1_range)
+		Z = np.zeros_like(T0)
+
+		# Calculate error for each theta pair
+		for i in range(T0.shape[0]):
+			for j in range(T0.shape[1]):
+				Z[i, j] = calculate_error(mileages, prices, [T0[i, j], T1[i, j]])
+
+		# Plot the error surface
+		axes3d.plot_surface(T0, T1, Z, cmap='gnuplot')
+		# Plot current theta point'
+		axes3d.scatter3D(thetas[0], thetas[1], calculate_error(mileages, prices, thetas), color='r', s=10)
+		axes3d.set_xlabel('Theta 0 (intercept)')
+		axes3d.set_ylabel('Theta 1 (slope)')
+		axes3d.set_zlabel('Mean squared error')
+		axes3d.set_title('Error Surface')
+
 		plt.show(block=False)
 
 	for iter in range(int(iterations)):
@@ -62,6 +87,7 @@ def train(mileages, prices, thetas, learningRate=1e-2, iterations=1e4, animate=F
 				intercept, slope = thetas
 				line.set_xy1((0, intercept))
 				line.set_slope(slope)
+				axes3d.scatter(thetas[0], thetas[1], calculate_error(mileages, prices, thetas), color='r', s=10)
 				figure.canvas.draw_idle()
 				plt.pause(0.05)
 
