@@ -25,7 +25,6 @@ def denormalize_thetas(thetas, x_min, x_max):
 def train(mileages, prices, thetas, learningRate=1e-3, iterations=1e5, animate=False):
 	num_samples = len(mileages)
 	inverse_num_samples = 1 / num_samples
-	previous_thetas = None
 
 	if animate:
 		plt.ion()
