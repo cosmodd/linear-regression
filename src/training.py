@@ -1,10 +1,7 @@
-from common import estimate_price, read_thetas, save_thetas
+from common import read_data, read_thetas, save_thetas, estimate_price, calculate_error, calculate_percentage_error
 import matplotlib.pyplot as plt
+import numpy as np
 import csv
-import os
-
-dirname = os.path.dirname(__file__)
-data_file_path = os.path.join(dirname, '../data/data.csv')
 
 def normalize_data(values):
 	min_value = min(values)
@@ -25,13 +22,14 @@ def denormalize_thetas(thetas, x_min, x_max):
 	thetas[1] = b * inverse_x_scale
 	return thetas
 
-def train(mileages, prices, thetas, learningRate=1e-2, iterations=1e4, animate=False):
+def train(mileages, prices, thetas, learningRate=1e-3, iterations=1e5, animate=False):
 	num_samples = len(mileages)
 	inverse_num_samples = 1 / num_samples
+	previous_thetas = None
 
 	if animate:
 		plt.ion()
-		figure, (axes, axes3d) = plt.subplots(ncols=2, figsize=(100,100))
+		figure, (axes, axes3d) = plt.subplots(ncols=2, figsize=(16,8))
 		axes.scatter(mileages, prices, color='r')
 		intercept, slope = thetas
 		line = axes.axline((0, intercept), slope=slope)
@@ -57,7 +55,7 @@ def train(mileages, prices, thetas, learningRate=1e-2, iterations=1e4, animate=F
 		# Plot the error surface
 		axes3d.plot_surface(T0, T1, Z, cmap='gnuplot')
 		# Plot current theta point'
-		axes3d.scatter3D(thetas[0], thetas[1], calculate_error(mileages, prices, thetas), color='r', s=10)
+		currentThetas = axes3d.plot(thetas[0], thetas[1], calculate_error(mileages, prices, thetas), 'w-o')
 		axes3d.set_xlabel('Theta 0 (intercept)')
 		axes3d.set_ylabel('Theta 1 (slope)')
 		axes3d.set_zlabel('Mean squared error')
@@ -81,13 +79,20 @@ def train(mileages, prices, thetas, learningRate=1e-2, iterations=1e4, animate=F
 		thetas[1] -= learningRate * inverse_num_samples * sum_error_thetas[1]
 
 		if iter % 100 == 0:
-			print(f"Iter {iter}: thetas={thetas}")
+			print(f'Iteration {iter} ---------------')
+			print(f'θ₀: {thetas[0]}')
+			print(f'θ₁: {thetas[1]}')
+			print(f'Er: {calculate_percentage_error(mileages, prices, thetas)}')
 
 			if animate:
 				intercept, slope = thetas
 				line.set_xy1((0, intercept))
 				line.set_slope(slope)
-				axes3d.scatter(thetas[0], thetas[1], calculate_error(mileages, prices, thetas), color='r', s=10)
+				(px, py, pz) = currentThetas[0].get_data_3d()
+				px = np.append(px, thetas[0])
+				py = np.append(py, thetas[1])
+				pz = np.append(pz, calculate_error(mileages, prices, thetas))
+				currentThetas[0].set_data_3d(px, py, pz)
 				figure.canvas.draw_idle()
 				plt.pause(0.05)
 
@@ -98,24 +103,17 @@ def train(mileages, prices, thetas, learningRate=1e-2, iterations=1e4, animate=F
 	return thetas
 
 def main():
-	mileages = []
-	prices = []
-
-	with open(data_file_path, 'r') as csvfile:
-		lines = csv.reader(csvfile, delimiter=',')
-
-		# Skip headers
-		next(lines)
-
-		for row in lines:
-			mileages.append(int(row[0]))
-			prices.append(int(row[1]))
-
+	_, [mileages, prices] = read_data()
 	scaled_mileages, mileages_min_value, mileages_max_value, _ = normalize_data(mileages)
+
+	# Get saved thetas and normalize them
 	thetas = read_thetas()
 	thetas = normalize_thetas(thetas, mileages_min_value, mileages_max_value)
+
+	# Training and denormalize thetas (because of normalization of mileages)
 	new_thetas = train(scaled_mileages, prices, thetas, animate=True)
 	new_thetas = denormalize_thetas(new_thetas, mileages_min_value, mileages_max_value)
+
 	save_thetas(new_thetas)
 
 if __name__ == '__main__':
