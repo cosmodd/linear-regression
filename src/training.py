@@ -1,7 +1,7 @@
 from common import read_data, read_thetas, save_thetas, estimate_price, calculate_error, calculate_percentage_error
 import matplotlib.pyplot as plt
 import numpy as np
-import csv
+import argparse
 
 def normalize_data(values):
 	min_value = min(values)
@@ -78,10 +78,9 @@ def train(mileages, prices, thetas, learningRate=1e-3, iterations=1e5, animate=F
 		thetas[1] -= learningRate * inverse_num_samples * sum_error_thetas[1]
 
 		if iter % 100 == 0:
-			print(f'Iteration {iter} ---------------')
+			print(f'──── Iteration {iter} ────')
 			print(f'θ₀: {thetas[0]}')
 			print(f'θ₁: {thetas[1]}')
-			print(f'Er: {calculate_percentage_error(mileages, prices, thetas)}')
 
 			if animate:
 				intercept, slope = thetas
@@ -93,7 +92,7 @@ def train(mileages, prices, thetas, learningRate=1e-3, iterations=1e5, animate=F
 				pz = np.append(pz, calculate_error(mileages, prices, thetas))
 				currentThetas[0].set_data_3d(px, py, pz)
 				figure.canvas.draw_idle()
-				plt.pause(0.05)
+				plt.pause(0.01)
 
 	if animate:
 		plt.ioff()
@@ -102,6 +101,15 @@ def train(mileages, prices, thetas, learningRate=1e-3, iterations=1e5, animate=F
 	return thetas
 
 def main():
+	arg_parser = argparse.ArgumentParser(
+		prog='Linear Regression Training',
+		description='Performs a linear regression on `../data/data.csv` and saves the thetas in `../data/values.csv`',
+	)
+	arg_parser.add_argument('--no-graph', action='store_true')
+	arg_parser.add_argument('--no-save', action='store_true')
+
+	args = arg_parser.parse_args()
+
 	_, [mileages, prices] = read_data()
 	scaled_mileages, mileages_min_value, mileages_max_value, _ = normalize_data(mileages)
 
@@ -110,10 +118,11 @@ def main():
 	thetas = normalize_thetas(thetas, mileages_min_value, mileages_max_value)
 
 	# Training and denormalize thetas (because of normalization of mileages)
-	new_thetas = train(scaled_mileages, prices, thetas, animate=True)
+	new_thetas = train(scaled_mileages, prices, thetas, animate=(not args.no_graph))
 	new_thetas = denormalize_thetas(new_thetas, mileages_min_value, mileages_max_value)
 
-	save_thetas(new_thetas)
+	if not args.no_save:
+		save_thetas(new_thetas)
 
 if __name__ == '__main__':
 	main()
